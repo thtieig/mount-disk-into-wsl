@@ -1,6 +1,6 @@
 # WSL Device Manager
 # A script to manage USB and physical disk attachments to WSL distributions
-# Author: Claude, OpenAI, IONOS LLama 3.3, Chris
+# Author: Claude, OpenAI, IONOS, Chris
 # Date: 02/05/2025
 
 #Requires -RunAsAdministrator
@@ -206,7 +206,7 @@ function Attach-Device {
 
             # Create a temporary batch file that contains exactly the command we want to run
             $tempBatchFile = [System.IO.Path]::GetTempFileName() + ".bat"
-            $mountCommand = "wsl -d Workspace --mount \\.\PHYSICALDRIVE$diskNumber --bare"
+            $mountCommand = "wsl -d $wslDistro --mount \\.\PHYSICALDRIVE$diskNumber --bare"
             Set-Content -Path $tempBatchFile -Value $mountCommand -Encoding ASCII
 
             Write-Host "Executing command via batch file: $mountCommand" -ForegroundColor Yellow
