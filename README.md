@@ -1,79 +1,104 @@
-# 🖴 mount-disk-into-wsl (BETA)
+# WSL Device Manager
 
-This tool helps you mount physical Windows disks directly into your WSL2 environment for tasks like using `gparted`, forensic analysis, or advanced partitioning from within Linux.
+A PowerShell script to easily manage USB and physical disk attachments to Windows Subsystem for Linux (WSL) distributions.  
+Manual instructions and more explanations are available [here](https://blog.tian.it/mount-access-physical-disks-and-usb-devices-into-wsl2/).  
 
-**CURRENT LIMITATIONS**
-It works ONLY with *physical disks* and **NOT with USB/SSD**.  
-Currently it has `~/scripts` folder hardcoded into the script (will work on this).  
+## Overview
 
----
+WSL Device Manager provides a user-friendly interface to:
+- Mount physical disks to WSL distributions
+- Attach USB devices to WSL distributions
+- Detach/unmount devices when no longer needed
 
-## 📦 Project Structure
+This tool simplifies the process of working with external storage and USB devices in WSL environments, especially useful for developers, system administrators, and power users who frequently need to access external devices from within their Linux subsystems.
 
-```
-mount-disk-into-wsl/
-├── mount-disk.sh                 # Bash wrapper for WSL use
-├── manage-physical-disk.ps1      # PowerShell script (runs on Windows)
-└── README.md
-```
+## Features
 
----
+- **Physical Disk Management**:
+  - List all available physical disks with detailed information
+  - Mount any physical disk to a WSL distribution
+  - Safely unmount disks when finished
 
-## 🚀 How It Works
+- **USB Device Management**:
+  - List all available USB devices
+  - Bind and attach USB devices to WSL distributions
+  - Detach and unbind devices when done
 
-1. Lists all physical disks attached to your Windows system.
-2. Prompts you to select a disk to mount (bare, unformatted) into WSL.
-3. Uses `wsl --mount` via PowerShell (admin).
-4. Offers to unmount the disk when you're done.
+- **User-Friendly Interface**:
+  - Interactive selection of WSL distributions
+  - Detailed device information display
+  - Clear success/error messages with colour coding
 
----
+## Requirements
 
-## 🔧 Requirements
+- Windows 10/11 with WSL2 installed
+- Administrative privileges
+- [usbipd-win](https://github.com/dorssel/usbipd-win/releases) installed (for USB device functionality)
+- Modified WSL2 Microsoft kernel with `CONFIG_USB_STORAGE` enabled
 
-- Windows 11
-- WSL2
-- PowerShell
-- Admin privileges
+## Installation
 
----
+1. Clone this repository:
+   ```
+   git clone https://bitbucket.org/thtieig/mount-disk-into-wsl.git
+   ```
 
-## 🛠️ Installation
+2. Navigate to the directory:
+   ```
+   cd mount-disk-into-wsl
+   ```
 
-Clone the repo inside your WSL2 home/scripts directory:
+3. Ensure you have [usbipd-win](https://github.com/dorssel/usbipd-win/releases) installed for USB device support.
 
-```bash
-cd ~/scripts
-git clone https://thtieig@bitbucket.org/thtieig/mount-disk-into-wsl.git
-```
+## Usage
 
-Make the wrapper executable:
+1. Run the script as Administrator:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\wsl-device-manager.ps1
+   ```
 
-```bash
-chmod +x ~/scripts/mount-disk-into-wsl/mount-disk.sh
-```
+2. Follow the interactive prompts to:
+   - Select device type (USB or physical disk)
+   - Choose the WSL distribution
+   - Select the specific device to mount/attach
+   - Confirm when you want to unmount/detach the device
 
----
+## Example Workflow
 
-## ▶️ Usage
+### Mounting a Physical Disk:
 
-From your WSL terminal:
+1. Run the script as Administrator
+2. Select option `[2]` for Physical disk
+3. Choose your WSL distribution from the list
+4. Select the disk number you want to mount
+5. The script will mount the disk to your WSL distribution
+6. When finished, press `Y` to unmount the disk
 
-```bash
-~/scripts/mount-disk-into-wsl/mount-disk.sh
-```
+### Attaching a USB Device:
 
-You'll be prompted via a Windows admin window to confirm.
+1. Run the script as Administrator
+2. Select option `[1]` for USB device
+3. Choose your WSL distribution from the list
+4. Select the USB device you want to attach
+5. The script will bind and attach the USB device to your WSL distribution
+6. When finished, press `Y` to detach the USB device
 
----
+## Troubleshooting
 
-## ⚠️ Warnings
+- **Administrator Rights**: Ensure you're running the script with administrator privileges.
+- **usbipd Not Found**: Make sure you have installed [usbipd-win](https://github.com/dorssel/usbipd-win/releases).
+- **WSL Distribution Not Found**: Verify that you have WSL installed and at least one distribution set up.
+- **Device Mounting Fails**: Check if the device is already mounted or in use by another application.
 
-- Make sure you know **which disk** you're mounting — avoid mounting the one where Windows is installed.
-- You can view disks with `lsblk` or `dmesg | tail` in WSL after mounting.
-- Always unmount disks after use to avoid data corruption.
+## Contributing
 
----
+Contributions are welcome! Feel free to submit issues or pull requests to help improve this tool.
 
-## 📋 License
+## License
 
-MIT
+This project is licensed under the [MIT License](https://opensource.org/licenses/MIT).
+
+## Acknowledgements
+
+- Thanks to the developers of usbipd-win for providing USB/IP functionality for Windows
+- Contributors: Claude, OpenAI, IONOS Llama 3.3... and Chris
