@@ -1,6 +1,6 @@
 # WSL Device Manager
 # A script to manage USB and physical disk attachments to WSL distributions
-# Author: Claude, OpenAI, IONOS, Chris
+# Author: Claude, OpenAI, IONOS LLama 3.3, Chris
 # Date: 02/05/2025
 
 #Requires -RunAsAdministrator
@@ -18,16 +18,19 @@ function Get-WSLDistribution {
     # Display the available distributions
     Write-Host "Available WSL distributions:" -ForegroundColor Cyan
     for ($i = 0; $i -lt $wslDistros.Count; $i++) {
-        Write-Host "[$i] $($wslDistros[$i])"
+        # Sanitize each entry by removing any null characters
+        $cleanName = $wslDistros[$i] -replace "`0", "".Trim()
+        Write-Host "[$i] $cleanName"
     }
     Write-Host ""
 
     # Ask the user to select a distribution
     while ($true) {
         $selection = Read-Host "Enter the number of the WSL distribution to use"
-        
         if ($selection -match '^\d+$' -and [int]$selection -ge 0 -and [int]$selection -lt $wslDistros.Count) {
-            $selectedDistro = $wslDistros[[int]$selection]
+            $raw = $wslDistros[[int]$selection]
+            # Remove any null characters and trim whitespace
+            $selectedDistro = ($raw -replace "`0", "").Trim()
             Write-Host "Selected distribution: $selectedDistro" -ForegroundColor Green
             return $selectedDistro
         }
@@ -36,7 +39,6 @@ function Get-WSLDistribution {
         }
     }
 }
-
 function Get-PhysicalDisks {
     Write-Host "Fetching list of available physical disks..." -ForegroundColor Cyan
     
