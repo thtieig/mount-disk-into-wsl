@@ -349,6 +349,16 @@ function Detach-Device {
                 if ($output) {
                     Write-Host "Command output: $output" -ForegroundColor Cyan
                 }
+
+            # Bring the disk back online
+            $disk = Get-Disk -Number $DiskNumber
+            if ($disk.IsOffline) {
+                Write-Host "Bringing disk $DiskNumber back online..." -ForegroundColor Cyan
+                Set-Disk -Number $DiskNumber -IsOffline $false
+                Write-Host "Disk $DiskNumber is now ONLINE." -ForegroundColor Green
+            }
+
+
             } else {
                 Write-Host "Failed to unmount physical disk $DiskNumber." -ForegroundColor Red
                 Write-Host "Error code: $LASTEXITCODE" -ForegroundColor Red
