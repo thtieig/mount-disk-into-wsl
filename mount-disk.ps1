@@ -1,10 +1,55 @@
 # WSL Device Manager
 # A script to manage USB and physical disk attachments to WSL distributions
-# Author: Claude, OpenAI, IONOS, Chris
+# Author: Claude, OpenAI, IONOS LLama 3.3, Chris
 # Date: 02/05/2025
 
 #Requires -RunAsAdministrator
 
+$Title = "WSL Device Manager"
+
+function Start-WSLDistributionIfNeeded {
+    param (
+        [string]$DistroName
+    )
+    
+    Write-Host "Checking if $DistroName is running..." -ForegroundColor Cyan
+    
+    # Get the list of running WSL distributions
+    $runningDistros = (wsl --list --running) -split "`n" | Where-Object { $_ -ne "" -and $_ -notmatch "^$" }
+    
+    # Clean up the distribution names for proper comparison
+    $runningDistroNames = @()
+    foreach ($rawDistro in $runningDistros) {
+        # Skip the header line in the output
+        if ($rawDistro -match "WSL Distributions" -or $rawDistro -match "NAME" -or $rawDistro -match "STATE" -or $rawDistro -match "VERSION") {
+            continue
+        }
+        
+        # Sanitise each entry by removing any null characters and trimming whitespace
+        $cleanName = ($rawDistro -replace "`0", "").Trim()
+        # Extract just the distro name from potential additional columns
+        if ($cleanName -match "^(\S+)") {
+            $cleanName = $matches[1]
+            $runningDistroNames += $cleanName
+        }
+    }
+    
+    # Compare with the target distribution name
+    $isRunning = $runningDistroNames -contains $DistroName
+    
+    if (-not $isRunning) {
+        Write-Host "$DistroName seems currently NOT running. Starting WSL distribution..." -ForegroundColor Yellow
+
+        # Open WSL distro in separate window and continue
+        Start-Process -FilePath "wsl" -ArgumentList @("~", "-d", $DistroName) 
+        
+        # Give the WSL distribution some time to start
+        Start-Sleep -Seconds 5
+        
+    } else {
+        Write-Host "WSL distribution $DistroName is already running." -ForegroundColor Green
+    }
+}
 function Get-WSLDistribution {
     # Get the list of installed WSL distributions
     $wslDistros = (wsl --list --quiet) -split "`n" | Where-Object { $_ -ne "" -and $_ -notmatch "^$" }
@@ -18,17 +63,24 @@ function Get-WSLDistribution {
     # Display the available distributions
     Write-Host "Available WSL distributions:" -ForegroundColor Cyan
     for ($i = 0; $i -lt $wslDistros.Count; $i++) {
-        Write-Host "[$i] $($wslDistros[$i])"
+        # Sanitize each entry by removing any null characters
+        $cleanName = $wslDistros[$i] -replace "`0", "".Trim()
+        Write-Host "[$i] $cleanName"
     }
     Write-Host ""
 
     # Ask the user to select a distribution
     while ($true) {
         $selection = Read-Host "Enter the number of the WSL distribution to use"
-        
         if ($selection -match '^\d+$' -and [int]$selection -ge 0 -and [int]$selection -lt $wslDistros.Count) {
-            $selectedDistro = $wslDistros[[int]$selection]
+            $raw = $wslDistros[[int]$selection]
+            # Remove any null characters and trim whitespace
+            $selectedDistro = ($raw -replace "`0", "").Trim()
             Write-Host "Selected distribution: $selectedDistro" -ForegroundColor Green
+
+            # Check if the selected distribution is running, and start it if not
+            Start-WSLDistributionIfNeeded -DistroName $selectedDistro
+
             return $selectedDistro
         }
         else {
@@ -37,11 +89,14 @@ function Get-WSLDistribution {
     }
 }
 
+
 function Get-PhysicalDisks {
     Write-Host "Fetching list of available physical disks..." -ForegroundColor Cyan
     
     # Get all physical disks using CIM
-    $disks = Get-CimInstance -Query "SELECT * FROM Win32_DiskDrive"
+    $diskCommand = "Get-CimInstance -Query 'SELECT * FROM Win32_DiskDrive'"
+    Write-Host "Executing command: $diskCommand" -ForegroundColor Yellow
+    $disks = Invoke-Expression $diskCommand
     
     if ($null -eq $disks -or $disks.Count -eq 0) {
         Write-Host "No physical disks found!" -ForegroundColor Red
@@ -77,7 +132,9 @@ function Get-USBDevices {
     
     # List the USB devices
     try {
-        $usbDeviceLines = (usbipd list) -split "`n" | Where-Object { $_ -match "^\d+-\d+" }
+        $usbCommand = "usbipd list"
+        Write-Host "Executing command: $usbCommand" -ForegroundColor Yellow
+        $usbDeviceLines = (Invoke-Expression $usbCommand) -split "`n" | Where-Object { $_ -match "^\d+-\d+" }
         
         if ($null -eq $usbDeviceLines -or $usbDeviceLines.Count -eq 0) {
             Write-Host "No USB devices found!" -ForegroundColor Red
@@ -160,13 +217,15 @@ function Attach-Device {
 
         try {
             # Bind the USB device to WSL
-            Write-Host "Binding USB device $busID..." -ForegroundColor Cyan
-            $bindResult = usbipd bind --busid "$busID"
+            $bindCommand = "usbipd bind --busid '$busID'"
+            Write-Host "Executing command: $bindCommand" -ForegroundColor Yellow
+            $bindResult = Invoke-Expression $bindCommand
             Write-Host $bindResult -ForegroundColor Green
 
             # Attach the USB device to the WSL distribution
-            Write-Host "Attaching USB device $busID to WSL distribution $wslDistro..." -ForegroundColor Cyan
-            $attachResult = usbipd attach --busid "$busID" --wsl $wslDistro
+            $attachCommand = "usbipd attach --busid '$busID' --wsl $wslDistro"
+            Write-Host "Executing command: $attachCommand" -ForegroundColor Yellow
+            $attachResult = Invoke-Expression $attachCommand
             Write-Host $attachResult -ForegroundColor Green
 
             Write-Host "USB device successfully attached to $wslDistro." -ForegroundColor Green
@@ -204,7 +263,7 @@ function Attach-Device {
 
             # Create a temporary batch file that contains exactly the command we want to run
             $tempBatchFile = [System.IO.Path]::GetTempFileName() + ".bat"
-            $mountCommand = "wsl -d Workspace --mount \\.\PHYSICALDRIVE$diskNumber --bare"
+            $mountCommand = "wsl -d $wslDistro --mount \\.\PHYSICALDRIVE$diskNumber --bare"
             Set-Content -Path $tempBatchFile -Value $mountCommand -Encoding ASCII
 
             Write-Host "Executing command via batch file: $mountCommand" -ForegroundColor Yellow
@@ -235,7 +294,6 @@ function Attach-Device {
         }
     }
 }
-
 function Detach-Device {
     param (
         [string]$DeviceType,
@@ -251,15 +309,18 @@ function Detach-Device {
         }
 
         try {
-            Write-Host "Detaching USB device $BusID..." -ForegroundColor Cyan
-            $detachResult = usbipd detach --busid $BusID
+            $detachCommand = "usbipd detach --busid $BusID"
+            Write-Host "Executing command: $detachCommand" -ForegroundColor Yellow
+            $detachResult = Invoke-Expression $detachCommand
             Write-Host $detachResult -ForegroundColor Green
 
             # Pause 2 seconds before unbinding
+            Write-Host "Waiting 2 seconds before unbinding..." -ForegroundColor Cyan
             Start-Sleep -Seconds 2
 
-            Write-Host "Unbinding USB device $BusID..." -ForegroundColor Cyan
-            $unbindResult = usbipd unbind --busid $BusID
+            $unbindCommand = "usbipd unbind --busid $BusID"
+            Write-Host "Executing command: $unbindCommand" -ForegroundColor Yellow
+            $unbindResult = Invoke-Expression $unbindCommand
             Write-Host $unbindResult -ForegroundColor Green
 
             Write-Host "USB device successfully detached." -ForegroundColor Green
@@ -277,8 +338,6 @@ function Detach-Device {
         }
 
         try {
-            Write-Host "Unmounting physical disk $DiskNumber..." -ForegroundColor Cyan
-            
             # Execute the unmount command directly
             $unmountCommand = "wsl --unmount \\.\PHYSICALDRIVE$DiskNumber"
             Write-Host "Executing command: $unmountCommand" -ForegroundColor Yellow
@@ -290,6 +349,16 @@ function Detach-Device {
                 if ($output) {
                     Write-Host "Command output: $output" -ForegroundColor Cyan
                 }
+
+            # Bring the disk back online
+            $disk = Get-Disk -Number $DiskNumber
+            if ($disk.IsOffline) {
+                Write-Host "Bringing disk $DiskNumber back online..." -ForegroundColor Cyan
+                Set-Disk -Number $DiskNumber -IsOffline $false
+                Write-Host "Disk $DiskNumber is now ONLINE." -ForegroundColor Green
+            }
+
+
             } else {
                 Write-Host "Failed to unmount physical disk $DiskNumber." -ForegroundColor Red
                 Write-Host "Error code: $LASTEXITCODE" -ForegroundColor Red
@@ -306,20 +375,22 @@ function Detach-Device {
 }
 
 # Main script execution starts here
+Clear-Host
+Write-Host "================ $Title ================"
+Write-Host ""
+
 try {
-    # Check if running as administrator
-    $currentPrincipal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-    $isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    $isAdmin = (New-Object Security.Principal.WindowsPrincipal(
+        [Security.Principal.WindowsIdentity]::GetCurrent()
+    )).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
     if (-not $isAdmin) {
         Write-Host "This script requires administrator privileges. Please run as administrator." -ForegroundColor Red
         exit
     }
 
-    # Check if usbipd is installed
-    try {
-        $null = Get-Command usbipd -ErrorAction Stop
-    }
+    # Ensure usbipd is installed
+    try { Get-Command usbipd -ErrorAction Stop | Out-Null }
     catch {
         Write-Host "ERROR: The 'usbipd' command was not found." -ForegroundColor Red
         Write-Host "Please install the usbipd-win tool from: https://github.com/dorssel/usbipd-win/releases" -ForegroundColor Yellow
@@ -327,7 +398,6 @@ try {
         exit
     }
 
-    # Call the Attach-Device function directly
     Attach-Device
 }
 catch {

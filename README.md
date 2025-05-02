@@ -52,7 +52,7 @@ This tool simplifies the process of working with external storage and USB device
 
 ## Usage
 
-1. Run the script as Administrator:
+1. Run the script as Administrator on your Windows 10/11 machine:
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\wsl-device-manager.ps1
    ```
@@ -63,16 +63,12 @@ This tool simplifies the process of working with external storage and USB device
    - Select the specific device to mount/attach
    - Confirm when you want to unmount/detach the device
 
+### mount-disk.sh
+
+This Bash script is a simple wrapper designed to run `mount-disk.ps1` from WSL2 Linux in a new, elevated Windows PowerShell window. It ensures that the PowerShell script executes with Administrator privileges, which are required to mount physical disks into WSL. The script dynamically resolves the `.ps1` file path, so both files must reside in the same directory. Just run `./mount-disk.sh` from WSL2, and the PowerShell window will launch automatically.
+
+
 ## Example Workflow
-
-### Mounting a Physical Disk:
-
-1. Run the script as Administrator
-2. Select option `[2]` for Physical disk
-3. Choose your WSL distribution from the list
-4. Select the disk number you want to mount
-5. The script will mount the disk to your WSL distribution
-6. When finished, press `Y` to unmount the disk
 
 ### Attaching a USB Device:
 
@@ -82,6 +78,15 @@ This tool simplifies the process of working with external storage and USB device
 4. Select the USB device you want to attach
 5. The script will bind and attach the USB device to your WSL distribution
 6. When finished, press `Y` to detach the USB device
+
+### Mounting a Physical Disk:
+
+1. Run the script as Administrator
+2. Select option `[2]` for Physical disk
+3. Choose your WSL distribution from the list
+4. Select the disk number you want to mount
+5. The script will mount the disk to your WSL distribution
+6. When finished, press `Y` to unmount the disk
 
 ## Troubleshooting
 
@@ -101,4 +106,4 @@ This project is licensed under the [MIT License](https://opensource.org/licenses
 ## Acknowledgements
 
 - Thanks to the developers of usbipd-win for providing USB/IP functionality for Windows
-- Contributors: Claude, OpenAI, IONOS Llama 3.3... and Chris
+- Contributors: Claude, OpenAI, IONOS Llama 3.3... and Chris ;-)
