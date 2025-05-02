@@ -6,35 +6,50 @@
 #Requires -RunAsAdministrator
 
 $Title = "WSL Device Manager"
+
 function Start-WSLDistributionIfNeeded {
     param (
         [string]$DistroName
     )
     
     Write-Host "Checking if $DistroName is running..." -ForegroundColor Cyan
-    $wslStatus = wsl --list --running | Where-Object { $_ -match $DistroName }
     
-    if (-not $wslStatus) {
-        Write-Host "Starting WSL distribution $DistroName..." -ForegroundColor Yellow
-        $startCommand = "Start-Process wt.exe -ArgumentList 'wsl ~ -d Workspace'"
-        Write-Host "Executing command: $startCommand" -ForegroundColor Yellow
-        
-        $startResult = Invoke-Expression $startCommand 2>&1
-        
-        if ($LASTEXITCODE -eq 0 -or $null -eq $LASTEXITCODE) {
-            Write-Host "WSL distribution $DistroName successfully started." -ForegroundColor Green
-        } else {
-            Write-Host "Failed to start WSL distribution $DistroName." -ForegroundColor Red
-            Write-Host "Error code: $LASTEXITCODE" -ForegroundColor Red
-            if ($startResult) {
-                Write-Host "Error details: $startResult" -ForegroundColor Red
-            }
+    # Get the list of running WSL distributions
+    $runningDistros = (wsl --list --running) -split "`n" | Where-Object { $_ -ne "" -and $_ -notmatch "^$" }
+    
+    # Clean up the distribution names for proper comparison
+    $runningDistroNames = @()
+    foreach ($rawDistro in $runningDistros) {
+        # Skip the header line in the output
+        if ($rawDistro -match "WSL Distributions" -or $rawDistro -match "NAME" -or $rawDistro -match "STATE" -or $rawDistro -match "VERSION") {
+            continue
         }
+        
+        # Sanitise each entry by removing any null characters and trimming whitespace
+        $cleanName = ($rawDistro -replace "`0", "").Trim()
+        # Extract just the distro name from potential additional columns
+        if ($cleanName -match "^(\S+)") {
+            $cleanName = $matches[1]
+            $runningDistroNames += $cleanName
+        }
+    }
+    
+    # Compare with the target distribution name
+    $isRunning = $runningDistroNames -contains $DistroName
+    
+    if (-not $isRunning) {
+        Write-Host "$DistroName seems currently NOT running. Starting WSL distribution..." -ForegroundColor Yellow
+
+        # Open WSL distro in separate window and continue
+        Start-Process -FilePath "wsl" -ArgumentList @("~", "-d", $DistroName) 
+        
+        # Give the WSL distribution some time to start
+        Start-Sleep -Seconds 5
+        
     } else {
         Write-Host "WSL distribution $DistroName is already running." -ForegroundColor Green
     }
 }
-
 function Get-WSLDistribution {
     # Get the list of installed WSL distributions
     $wslDistros = (wsl --list --quiet) -split "`n" | Where-Object { $_ -ne "" -and $_ -notmatch "^$" }
@@ -62,6 +77,10 @@ function Get-WSLDistribution {
             # Remove any null characters and trim whitespace
             $selectedDistro = ($raw -replace "`0", "").Trim()
             Write-Host "Selected distribution: $selectedDistro" -ForegroundColor Green
+
+            # Check if the selected distribution is running, and start it if not
+            Start-WSLDistributionIfNeeded -DistroName $selectedDistro
+
             return $selectedDistro
         }
         else {
